@@ -1,91 +1,327 @@
-🎉✓<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
-  <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>harmonious-travesseiro-ddf0cf</title>
-      <style>
-                * {
-                              margin: 0;
-                              padding: 0;
-                              box-sizing: border-box;
-                }
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ecoscooting Productivity & Learning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #CE1782; border-radius: 10px; }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        .btn-active:active { transform: scale(0.95); }
+    </style>
+</head>
+<body class="bg-[#fcf8fa] text-slate-900 min-h-screen">
+    <div id="app"></div>
 
-                body {
-                              font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                              min-height: 100vh;
-                              display: flex;
-                              justify-content: center;
-              align-items: center;
-                              padding: 20px;
-                }
+    <script>
+        // Métricas de productividad (Tickets por hora)
+        const METRICS = {
+            emails: 25, 
+            c_falsa_entrega: 16,
+            l_pudo: 16,
+            p1: 11,
+            q_quejas: 24,
+            a_falsa_adicional: 30,
+            j_justificantes: 20,
+            u_consultoria: 12,
+            t_call_out: 16,
+            s_consultoria_pudo: 12,
+            r_offline: 8
+        };
 
-                .container {
-                              background: white;
-                              border-radius: 15px;
-                              box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-                              padding: 40px;
-                              max-width: 600px;
-                              text-align: center;
-                }
+        const state = {
+            inputs: {
+                emails: 0, p1: 0, c_falsa_entrega: 0, l_pudo: 0, 
+                q_quejas: 0, a_falsa_adicional: 0, j_justificantes: 0, 
+                u_consultoria: 0, t_call_out: 0, s_consultoria_pudo: 0, r_offline: 0
+            },
+            directHours: {
+                chats: 0,
+                calls: 0
+            },
+            showTraining: false
+        };
 
-          h1 {
-                        color: #333;
-                              margin-bottom: 20px;
-                        font-size: 2.5em;
-          }
+        function calculate() {
+            let totalReal = 0;
+            const breakdown = {};
+            
+            Object.keys(state.inputs).forEach(key => {
+                const value = state.inputs[key];
+                const hours = value / METRICS[key];
+                totalReal += hours;
+                breakdown[key] = hours;
+            });
 
-                .subtitle {
-                              color: #667eea;
-                              font-size: 1.2em;
-                              margin-bottom: 30px;
-                }
+            totalReal += state.directHours.chats;
+            totalReal += state.directHours.calls;
+            
+            // Redondeo a intervalos de 0.5h hacia abajo
+            let rounded = Math.floor(totalReal * 2) / 2;
+            
+            return { totalReal, rounded, breakdown };
+        }
 
-                p {
-                              color: #666;
-                              line-height: 1.8;
-                              margin-bottom: 20px;
-                }
+        function toggleTraining() {
+            state.showTraining = !state.showTraining;
+            render();
+        }
 
-                .info-box {
-                              background: #f5f5f5;
-                              padding: 20px;
-                              border-radius: 10px;
-                              margin: 20px 0;
-                              border-left: 4px solid #667eea;
-                }
+        function adjustDirectHours(name, amount) {
+            state.directHours[name] = Math.max(0, state.directHours[name] + amount);
+            render();
+        }
 
-                .badge {
-                              display: inline-block;
-                              background: #667eea;
-                              color: white;
-                              padding: 8px 16px;
-                              border-radius: 20px;
-                              margin-top: 20px;
-                              font-weight: bold;
+        function renderSummaryRow(label, hours) {
+            return `
+                <div class="flex justify-between items-center text-sm border-b border-slate-50 pb-2.5 animate-in fade-in slide-in-from-left-2 text-slate-700">
+                    <span class="font-bold capitalize text-slate-900">${label}</span>
+                    <span class="font-black text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded font-mono text-xs">${formatTime(hours)}</span>
+                </div>
+            `;
+        }
+
+        function renderInput(label, name, metric) {
+            return `
+                <div class="space-y-1">
+                    <div class="flex justify-between items-center">
+                        <label class="text-[12px] font-black text-slate-900 uppercase tracking-tight">${label}</label>
+                        <span class="text-[9px] font-bold text-[#CE1782] bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">${metric}/h</span>
+                    </div>
+                    <div class="relative flex gap-1">
+                        <div class="relative flex-1 group">
+                            <input type="number" 
+                                   id="input-${name}"
+                                   value="${state.inputs[name] || ''}" 
+                                   oninput="updateInput('${name}', this.value)"
+                                   onpaste="handlePasteEvent(event, '${name}')"
+                                   class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-[#CE1782] focus:bg-white outline-none font-black text-sm transition-all text-slate-900"
+                                   placeholder="0">
+                        </div>
+                        <button onclick="pasteFromClipboard('${name}')" 
+                                class="p-2 bg-white text-slate-400 hover:text-[#CE1782] hover:shadow-md btn-active rounded-lg transition-all border border-slate-200">
+                            <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDirectHourInput(label, name) {
+            const val = state.directHours[name];
+            return `
+                <div class="space-y-2">
+                    <label class="text-[12px] font-black text-slate-900 uppercase tracking-tight block">${label}</label>
+                    <div class="flex items-center gap-2.5 bg-slate-50 p-1 rounded-xl border border-slate-200">
+                        <button onclick="adjustDirectHours('${name}', -0.5)" 
+                                class="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-lg hover:text-red-500 hover:border-red-200 transition-all shadow-sm btn-active font-black text-xl">-</button>
+                        <div class="flex-1 text-center font-black text-lg text-slate-900">${val.toFixed(1)}h</div>
+                        <button onclick="adjustDirectHours('${name}', 0.5)" 
+                                class="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 rounded-lg hover:text-[#CE1782] hover:border-pink-200 transition-all shadow-sm btn-active font-black text-xl">+</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            const result = calculate();
+            const totalReal = result.totalReal;
+            const rounded = result.rounded;
+            const breakdown = result.breakdown;
+
+            const app = document.getElementById('app');
+            
+            app.innerHTML = `
+                <div class="max-w-4xl mx-auto p-4 md:p-6 space-y-5">
+                    <!-- Cabecera Principal -->
+                    <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-xl border-b-4 border-[#CE1782] flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div class="flex items-center gap-4 text-center md:text-left">
+                            <div>
+                                <h1 class="text-xl font-black italic tracking-tighter text-white uppercase">ECOSCOOTING</h1>
+                                <p class="text-slate-400 text-[9px] font-bold uppercase tracking-[0.2em]">Gestión de Productividad</p>
+                            </div>
+                            <button onclick="toggleTraining()" class="bg-white/10 hover:bg-[#CE1782] text-white px-3 py-1 rounded-full text-[9px] font-bold transition-all flex items-center gap-1.5 border border-white/10">
+                                <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> INFO MÉTRICAS
+                            </button>
+                        </div>
+                        <div class="text-right bg-black/30 p-2.5 px-6 rounded-xl border border-white/10">
+                            <div class="text-3xl font-black text-[#CE1782]">${rounded}h</div>
+                            <div class="text-[9px] text-slate-400 uppercase font-bold tracking-widest">Horas Reportables</div>
+                        </div>
+                    </div>
+
+                    ${state.showTraining ? `
+                    <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-xl animate-in fade-in slide-in-from-top-2">
+                        <h4 class="text-blue-900 font-black text-[10px] uppercase mb-2 text-center sm:text-left">Referencia de Métricas:</h4>
+                        <div class="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1.5 text-[10px] text-blue-800 font-bold">
+                            ${Object.entries(METRICS).map(([k, v]) => `<div>• ${k.replace(/_/g,' ').toUpperCase()}: <span class="text-[#CE1782]">${v}/h</span></div>`).join('')}
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <div class="lg:col-span-7 space-y-5">
+                            <!-- Canales de Tiempo Directo -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                    <i data-lucide="clock" class="w-4 h-4 text-[#CE1782]"></i> Canales de Tiempo (Intervalos 0.5h)
+                                </h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                    ${renderDirectHourInput('Chats', 'chats')}
+                                    ${renderDirectHourInput('Llamadas', 'calls')}
+                                </div>
+                            </div>
+
+                            <!-- Formulario de Volumen -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                        <i data-lucide="zap" class="w-4 h-4 text-yellow-400"></i> Producción por Volumen
+                                    </h3>
+                                    <button onclick="resetData()" class="text-slate-500 hover:text-red-500 text-[9px] font-black border border-slate-100 px-2.5 py-1 rounded-lg hover:bg-red-50 transition-all uppercase">Reiniciar Todo</button>
+                                </div>
+                                <div class="space-y-5">
+                                    <!-- Cabecera Prioritaria: Emails y P1 -->
+                                    <div class="space-y-5">
+                                        ${renderInput('Emails', 'emails', METRICS.emails)}
+                                        ${renderInput('P1 (Prioridad 1)', 'p1', METRICS.p1)}
+                                    </div>
+
+                                    <!-- Cuadrícula organizada según lista -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-5 pt-5 border-t border-slate-50">
+                                        ${renderInput('C: Falsa Ent.', 'c_falsa_entrega', METRICS.c_falsa_entrega)}
+                                        ${renderInput('L: PUDO', 'l_pudo', METRICS.l_pudo)}
+                                        ${renderInput('Q: Quejas', 'q_quejas', METRICS.q_quejas)}
+                                        ${renderInput('A: Adicional', 'a_falsa_adicional', METRICS.a_falsa_adicional)}
+                                        ${renderInput('J: Justificantes', 'j_justificantes', METRICS.j_justificantes)}
+                                        ${renderInput('U: Consultoría', 'u_consultoria', METRICS.u_consultoria)}
+                                        ${renderInput('T: Call Out', 't_call_out', METRICS.t_call_out)}
+                                        ${renderInput('S: PUDO/LOCKER', 's_consultoria_pudo', METRICS.s_consultoria_pudo)}
+                                        
+                                        <!-- R ocupando el ancho completo al final -->
+                                        <div class="sm:col-span-2">
+                                            ${renderInput('R: CONSULTAS OFF LINE', 'r_offline', METRICS.r_offline)}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Panel de Resumen Lateral -->
+                        <div class="lg:col-span-5">
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 sticky top-4">
+                                <h3 class="text-[10px] font-black text-slate-400 mb-4 uppercase tracking-widest flex items-center gap-2">
+                                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#CE1782]"></i> Resumen de Actividad
+                                </h3>
+                                <div class="space-y-2.5 custom-scrollbar overflow-y-auto max-h-[350px] mb-6 pr-2">
+                                    ${state.directHours.chats > 0 ? renderSummaryRow('Chats', state.directHours.chats) : ''}
+                                    ${state.directHours.calls > 0 ? renderSummaryRow('Llamadas', state.directHours.calls) : ''}
+                                    ${Object.entries(state.inputs).map(([key, val]) => {
+                                        if(val <= 0) return '';
+                                        const label = key.replace(/_/g,' ')
+                                                         .replace('t call out', 'T: Call Out')
+                                                         .replace('s consultoria pudo', 'S: PUDO/LOCKER')
+                                                         .replace('r offline', 'R: CONSULTAS OFF LINE');
+                                        return renderSummaryRow(label, breakdown[key]);
+                                    }).join('')}
+                                    ${(totalReal === 0) ? `<div class="text-center py-10"><p class="text-slate-300 text-[10px] font-bold uppercase tracking-widest">Esperando datos...</p></div>` : ''}
+                                </div>
+                                
+                                <div class="bg-slate-900 p-6 rounded-2xl shadow-xl shadow-pink-100 text-center relative overflow-hidden border-b-4 border-[#CE1782]">
+                                    <div class="relative z-10">
+                                        <p class="text-white/40 text-[9px] font-black uppercase tracking-[0.3em] mb-1">Cálculo Redondeado</p>
+                                        <div class="text-white text-6xl font-black tracking-tighter">${rounded}<span class="text-xl font-normal ml-1.5">H</span></div>
+                                    </div>
+                                </div>
+                                
+                                <button onclick="downloadSummary()" class="w-full mt-4 bg-slate-100 hover:bg-slate-200 text-slate-600 p-3 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2">
+                                    <i data-lucide="download" class="w-4 h-4"></i> Descargar Reporte (.txt)
+                                </button>
+
+                                <p class="text-center text-[9px] text-slate-400 font-bold uppercase tracking-tighter mt-4 italic">Redondeo automático hacia abajo (pasos de 0.5h)</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function downloadSummary() {
+            const result = calculate();
+            let text = `REPORTE ECOSCOOTING - ${new Date().toLocaleDateString()}\n`;
+            text += `----------------------------------\n`;
+            text += `HORAS REPORTABLES: ${result.rounded}h\n`;
+            text += `----------------------------------\n\n`;
+            
+            if(state.directHours.chats > 0) text += `Chats: ${state.directHours.chats}h\n`;
+            if(state.directHours.calls > 0) text += `Llamadas: ${state.directHours.calls}h\n`;
+            
+            Object.entries(state.inputs).forEach(([key, val]) => {
+                if(val > 0) {
+                    const label = key.replace(/_/g,' ').toUpperCase();
+                    text += `${label}: ${val} unidades (${formatTime(result.breakdown[key])})\n`;
                 }
-            </style>
-  </head>
-  <body>
-        <div class="container">
-                  <h1>🎉 harmonious-travesseiro-ddf0cf</h1>
-                <p class="subtitle">Proyecto migrado desde Netlify a GitHub</p>p>
-                
-                <div class="info-box">
-                            <h2 style="color: #333; margin-bottom: 15px;">Información del Proyecto</h2>
-                            <p><strong>Nombre Original:</strong> harmonious-travesseiro-ddf0cf</p>
-                            <p><strong>Plataforma Original:</strong> Netlify</p>
-                            <p><strong>Fecha de Migración:</strong>strong> 18 de Marzo de 2026</p>
-                            <p><strong>Repositorio GitHub:</strong> andsalas-star/harmonious-travesseiro-ddf0cf</p>
-                </div>div>
-                
-                <p>Este proyecto ha sido exitosamente migrado desde Netlify a GitHub Pages.</p>
-                
-                <span class="badge">✓ Activo</span>span>
-        </div>div>
-  </body>
-</html>html></strong></p></p></strong></strong></p></h1>
-  </body>
-      </style></title>
-  </head>
+            });
+            
+            const blob = new Blob([text], { type: 'text/plain' });
+            const anchor = document.createElement('a');
+            anchor.download = `Productividad_${new Date().toISOString().slice(0,10)}.txt`;
+            anchor.href = window.URL.createObjectURL(blob);
+            anchor.click();
+        }
+
+        async function pasteFromClipboard(name) {
+            try {
+                const text = await navigator.clipboard.readText();
+                const num = parseInt(text.replace(/\D/g, ''));
+                if (!isNaN(num)) updateInput(name, num);
+            } catch (err) { console.log("Error de portapapeles"); }
+        }
+
+        function handlePasteEvent(e, name) {
+            e.stopPropagation();
+            const pasteData = (e.clipboardData || window.clipboardData).getData('text');
+            const num = parseInt(pasteData.replace(/\D/g, ''));
+            if (!isNaN(num)) setTimeout(() => updateInput(name, num), 10);
+        }
+
+        function updateInput(name, value) {
+            state.inputs[name] = Math.max(0, parseInt(value) || 0);
+            render();
+            const input = document.getElementById(`input-${name}`);
+            if(input) {
+                input.focus();
+                const val = input.value;
+                input.value = '';
+                input.value = val;
+            }
+        }
+
+        function resetData() {
+            if(confirm('¿Deseas reiniciar todos los valores a cero?')) {
+                Object.keys(state.inputs).forEach(k => state.inputs[k] = 0);
+                state.directHours.chats = 0;
+                state.directHours.calls = 0;
+                render();
+            }
+        }
+
+        function formatTime(decimal) {
+            const h = Math.floor(decimal);
+            const m = Math.round((decimal - h) * 60);
+            return `${h}h ${m}m`;
+        }
+
+        window.onload = render;
+    </script>
+</body>
+</html>
